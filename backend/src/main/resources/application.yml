@@ -1,0 +1,52 @@
+# Base settings. Safe defaults; the "dev" profile (default) relaxes only what local development needs,
+# the "prod" profile is for deployment. See application-dev.yml and application-prod.yml.
+spring:
+  application:
+    name: tbl-lubricator-platform
+  profiles:
+    default: dev
+  servlet:
+    multipart:
+      max-file-size: 26MB       # videos up to 25 MB
+      max-request-size: 28MB
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+
+server:
+  port: 8085
+  max-http-request-header-size: 16KB
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+  tomcat:
+    max-http-form-post-size: 64KB
+
+tbl:
+  storage-dir: ${TBL_STORAGE_DIR:./uploads}   # uploaded photos, videos and documents (keep outside the web root)
+  security:
+    cookie-name: TBL_SESSION
+    cookie-secure: true            # session cookie only travels over HTTPS
+    idle-minutes: 60               # sign out after this long without activity
+    absolute-minutes: 720          # and never keep a session longer than this
+    max-failed-logins: 5           # lock the account after this many wrong passwords in a row
+    lock-minutes: 15
+    login-per-minute: 10           # sign-in attempts per client address
+    ingest-per-minute: 30          # machine messages per device key
+  bootstrap:
+    admin-username: admin
+    admin-password: ${TBL_BOOTSTRAP_ADMIN_PASSWORD:}   # first start outside dev only
+  limits:
+    comm-loss-minutes: 30
+    battery-low-v: 12.9            # examples for a 12.8 V LiFePO4 pack: replace from the AMPMAX datasheet
+    battery-critical-v: 12.5
+    charging-detect-v: 13.7
+    grease-low-pct: 15
+    grease-empty-pct: 5
+    service-interval-days: 90
+    wheels-per-dose: 300
+  simulator:
+    enabled: false
+    interval-ms: 30000

@@ -1,0 +1,15 @@
+# Local development only: demo accounts, simulator, MySQL on this computer, API reachable from this computer only.
+server:
+  address: 127.0.0.1
+spring:
+  datasource:
+    # The "tbl" database is created automatically on first start (createDatabaseIfNotExist).
+    # Change the user/password to match your local MySQL, or set TBL_DB_USER / TBL_DB_PASSWORD.
+    url: jdbc:mysql://localhost:3306/tbl?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
+    username: ${TBL_DB_USER:root}
+    password: ${TBL_DB_PASSWORD:Root}
+tbl:
+  security:
+    cookie-secure: false           # plain http://localhost
+  simulator:
+    enabled: true

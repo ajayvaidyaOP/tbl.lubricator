@@ -1,0 +1,15 @@
+# Deployment. Run with SPRING_PROFILES_ACTIVE=prod behind an HTTPS reverse proxy (see deploy/nginx.conf).
+server:
+  address: 127.0.0.1               # only the reverse proxy on this machine can reach the API
+  forward-headers-strategy: native # real client address from the proxy, for rate limits and the audit log
+spring:
+  datasource:
+    url: ${TBL_DB_URL:jdbc:mysql://localhost:3306/tbl?useSSL=true&serverTimezone=UTC&characterEncoding=UTF-8}
+    username: ${TBL_DB_USER:tbl}
+    password: ${TBL_DB_PASSWORD}
+tbl:
+  security:
+    cookie-name: __Host-TBL_SESSION
+    cookie-secure: true
+  simulator:
+    enabled: false
