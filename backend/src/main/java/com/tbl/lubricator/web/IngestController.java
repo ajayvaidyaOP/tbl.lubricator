@@ -82,4 +82,38 @@ public class IngestController {
         }
         return Map.of("status", ingest.ingestEvents(m.machineCode, events).status.name());
     }
+
+    private static final Pattern DATA_VALUES = Pattern.compile("(?i)\"?(?:DATA|regs|values)\"?\\s*[:=]\\s*\\[?([\\d\\s,.\"-]+)");
+    private static final Pattern NUMBER = Pattern.compile("-?\\d+");
+
+    /**
+     * Modbus feed from the router ("Data to Server"): the Genie Pro status registers starting at register 27 (one value, or eight
+     * for registers 27 to 34). Needs the machine key and ?machine=TBL-001. What the router sent is written to the log to help with setup.
+     */
+    @PostMapping("/modbus")
+    public Map<String, Object> modbus(@RequestHeader(value = "X-Device-Key", required = false) String key,
+                                      @RequestParam(value = "machine", required = false) String machine,
+                                      @RequestBody(required = false) String body, HttpServletRequest req) {
+        Machine m = machine == null ? null : machines.findByMachineCode(machine.trim()).orElse(null);
+        boolean ok = m != null && m.deviceKeyHash != null && key != null && key.length() <= 200
+                && MessageDigest.isEqual(Hashing.sha256Hex(key).getBytes(StandardCharsets.UTF_8),
+                                         m.deviceKeyHash.getBytes(StandardCharsets.UTF_8));
+        if (!ok) {
+            log.warn("Rejected Modbus feed from {}", req.getRemoteAddr());
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid device credentials");
+        }
+        String raw = body == null ? "" : body.substring(0, Math.min(body.length(), 500)).replaceAll("[\\r\\n]", " ");
+        log.info("Modbus feed {}: {}", m.machineCode, raw);
+        Matcher mm = DATA_VALUES.matcher(raw);
+        java.util.List<Integer> vals = new java.util.ArrayList<>();
+        if (mm.find()) {
+            Matcher nn = NUMBER.matcher(mm.group(1));
+            while (nn.find() && vals.size() < 8) vals.add(Integer.valueOf(nn.group()));
+        }
+        if (vals.isEmpty()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "No register values found");
+        ingest.ingestRegisters(m.machineCode, vals.toArray(new Integer[0]));
+        java.util.Map<String, Object> out = new java.util.HashMap<>();
+        out.put("registers", vals);
+        return out;
+    }
 }
