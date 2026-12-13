@@ -46,6 +46,8 @@ public class Machine {
     /** trains reported by SMS ("TRAIN PASSED"); the Genie Pro does not send wheel counts by SMS */
     public Long trainCount;
     public Instant lastTrainAt;
+    /** last seen state of the Genie Pro train register, so one train is counted once, not on every poll */
+    public Boolean trainSignal;
     public Integer signalDbm;
     public Instant doorOpenSince;
     /** wheel counter at the start of the day, so "wheels today" can be shown */
