@@ -139,4 +139,34 @@ public class IngestService {
         }
         return out;
     }
+
+    /**
+     * Applies the Genie Pro status registers 27..34 as read by the router over Modbus. A value of 500 or more means "on".
+     * 27 tank level high, 28 tank level low, 29 train passed, 30 pump, 31 canopy door, 32 PLC door, 33 tank door, 34 system healthy.
+     * regs[0] is register 27; a missing value is null.
+     */
+    public Machine ingestRegisters(String machineCode, Integer[] regs) {
+        Machine m = machines.findByMachineCode(machineCode.trim()).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown machine " + machineCode));
+        Boolean high = on(regs, 27), low = on(regs, 28), train = on(regs, 29), pump = on(regs, 30);
+        Boolean canopy = on(regs, 31), plc = on(regs, 32), tank = on(regs, 33);
+        Double grease = null;
+        double warn = settings.dbl("grease.warn");
+        // the controller only says high or low: low shows the warning level, high after a low means the tank was refilled
+        if (Boolean.TRUE.equals(low) && (m.greasePct == null || m.greasePct > warn)) grease = warn;
+        else if (Boolean.TRUE.equals(high) && !Boolean.TRUE.equals(low) && (m.greasePct == null || m.greasePct <= warn)) grease = 100.0;
+        Long runs = Boolean.TRUE.equals(pump) && !Boolean.TRUE.equals(m.pumpOn) ? (m.pumpRuns == null ? 0L : m.pumpRuns) + 1 : null;
+        Machine out = ingest(new Dto.ReadingIn(m.machineCode, null, null, grease, null, null, tank, canopy, plc, pump, null, runs, null, null));
+        if (train != null) {
+            boolean rising = train && !Boolean.TRUE.equals(out.trainSignal);
+            if (rising) { out.trainCount = (out.trainCount == null ? 0 : out.trainCount) + 1; out.lastTrainAt = Instant.now(); }
+            if (rising || !train.equals(out.trainSignal)) { out.trainSignal = train; machines.save(out); }
+        }
+        return out;
+    }
+
+    private static Boolean on(Integer[] regs, int register) {
+        int i = register - 27;
+        return i < regs.length && regs[i] != null ? regs[i] >= 500 : null;
+    }
 }
