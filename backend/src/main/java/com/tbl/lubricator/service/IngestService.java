@@ -52,7 +52,8 @@ public class IngestService {
                 : in.batteryV() != null ? in.batteryV() >= settings.dbl("charging.detectV")
                 : Boolean.TRUE.equals(m.charging);   // event messages carry no battery value: keep the last known state
         boolean pump = Boolean.TRUE.equals(in.pumpOn());
-        Double pct = in.batteryV() == null ? m.batteryPct : battery.estimate(m.batteryPct, in.batteryV(), charging, pump);
+        Double pct = m.batteryPct;   // keep the last known value when this message carries no battery voltage (boxed on purpose: it can be null)
+        if (in.batteryV() != null) pct = Double.valueOf(battery.estimate(m.batteryPct, in.batteryV(), charging, pump));
 
         Reading r = new Reading();
         r.machineCode = m.machineCode;
